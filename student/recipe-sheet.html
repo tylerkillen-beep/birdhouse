@@ -132,11 +132,11 @@
       table.sheet-table thead { display: table-header-group; }
       table.sheet-table tr { break-inside: avoid; }
       table.sheet-table th, table.sheet-table td {
-        color: #000; font-size: 8pt; padding: 0.18rem 0.4rem; line-height: 1.25;
+        color: #000; font-size: 9pt; padding: 0.18rem 0.4rem; line-height: 1.25;
         border-bottom: 1px solid #bbb; word-wrap: break-word;
       }
       table.sheet-table th {
-        font-size: 7pt; background: #ececec !important; color: #000;
+        font-size: 7.5pt; background: #ececec !important; color: #000;
         -webkit-print-color-adjust: exact; print-color-adjust: exact;
       }
       table.sheet-table tr:hover td { background: none; }
@@ -408,18 +408,20 @@
     const html = sections
       .filter(c => groups[c.key].length > 0)
       .map(c => {
+        // Cold Drinks never use the coffee machine, so that column is dropped there.
+        const showMachine = c.key !== 'soda_tea';
         const rows = groups[c.key]
           .sort((a, b) => c.key === 'soda_tea'
             ? a.recipe.name.localeCompare(b.recipe.name)
             : (a.sortOrder - b.sortOrder) || a.recipe.name.localeCompare(b.recipe.name))
-          .map(({ recipe }) => renderRow(recipe))
+          .map(({ recipe }) => renderRow(recipe, showMachine))
           .join('');
         return `<div class="category-block" data-section="${c.key}">
           <div class="category-heading">${escHtml(c.title)}</div>
           <div class="sheet-table-wrap">
             <table class="sheet-table">
               <thead><tr>
-                <th>Drink</th><th>Cup</th><th>Ice</th><th>${currentMenu === 'mathews' ? 'Coffee Pour' : 'Coffee Machine Selection'}</th>
+                <th>Drink</th><th>Cup</th><th>Ice</th>${showMachine ? `<th>${currentMenu === 'mathews' ? 'Coffee Pour' : 'Coffee Machine Selection'}</th>` : ''}
                 <th>Syrup Flavors (Pumps)</th><th>Packet</th><th>Beverage Pour</th><th>Boba</th><th>Topping(s)</th>${currentMenu === 'mathews' ? '<th>Hot Chocolate Powder</th>' : ''}
               </tr></thead>
               <tbody>${rows}</tbody>
@@ -501,7 +503,7 @@
       .find(o => n.includes(o.toLowerCase())) || String(name || '?').trim();
   }
 
-  function renderRow(recipe) {
+  function renderRow(recipe, showMachine = true) {
     // Syrups live on the recipe row now. Recipes saved before that still only
     // have their old inventory ingredient rows, so fall back to those rather
     // than showing a blank column.
@@ -520,7 +522,7 @@
       <td class="drink-name-cell">${escHtml(recipe.name)}</td>
       <td>${cell(recipe.cup_type)}</td>
       <td>${recipe.ice_amount ? `<span class="ice-pill${iceFilled ? ' filled' : ''}">${escHtml(recipe.ice_amount)}</span>` : '<span class="cell-muted">—</span>'}</td>
-      <td>${cell(machine)}</td>
+      ${showMachine ? `<td>${cell(machine)}</td>` : ''}
       <td>${cell(syrups)}</td>
       <td>${cell(recipe.packet)}</td>
       <td>${cell(recipe.beverage_pour)}</td>
