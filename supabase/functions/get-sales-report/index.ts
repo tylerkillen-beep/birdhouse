@@ -43,6 +43,7 @@ interface SquarePayment {
   order_id?: string;
   note?: string;
   amount_money?: { amount: number; currency: string };
+  refunded_money?: { amount: number; currency: string };
   processing_fee?: Array<{ amount_money?: { amount: number; currency: string } }>;
 }
 
@@ -186,6 +187,7 @@ serve(async (req) => {
 
     // ── Fetch payments from Square Payments API (revenue source of truth) ─────
     const allPayments: SquarePayment[] = [];
+    const refundedOrderIds = new Set<string>();
     let cursor: string | undefined;
 
     do {
@@ -210,7 +212,22 @@ serve(async (req) => {
       }
 
       const payments: SquarePayment[] = sqBody.payments || [];
-      allPayments.push(...payments.filter(p => p.status === "COMPLETED"));
+      for (const p of payments) {
+        if (p.status !== "COMPLETED") continue;
+        // Square leaves a refunded payment as COMPLETED and records the refund
+        // separately. A fully refunded sale never really happened, so drop it
+        // (and its order, below). A partial refund keeps the net amount.
+        const gross = p.amount_money?.amount ?? 0;
+        const refunded = p.refunded_money?.amount ?? 0;
+        if (refunded > 0 && refunded >= gross) {
+          if (p.order_id) refundedOrderIds.add(p.order_id);
+          continue;
+        }
+        if (refunded > 0 && p.amount_money) {
+          p.amount_money = { ...p.amount_money, amount: gross - refunded };
+        }
+        allPayments.push(p);
+      }
       cursor = sqBody.cursor || undefined;
     } while (cursor);
 
@@ -268,6 +285,7 @@ serve(async (req) => {
       itemMap[name] ??= { quantity: 0, revenueCents: 0, squareDiscountCents: 0, siteDiscountCents: 0 };
 
     for (const order of squareOrders) {
+      if (refundedOrderIds.has(order.id)) continue; // fully refunded sale
       // Skip shadow orders auto-created by Square for Birdhouse App payments.
       // These have no real line items and would appear as "Unknown Item".
       const matchedPaymentId = paymentIdBySquareOrderId[order.id];
