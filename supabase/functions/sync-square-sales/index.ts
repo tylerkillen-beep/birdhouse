@@ -268,11 +268,21 @@ serve(async (req) => {
     };
 
     // ── 1. New sales ──────────────────────────────────────────────────────
-    const newFrom = new Date(new Date(state.synced_through).getTime() - NEW_SALES_OVERLAP_MS).toISOString();
-    const newCopied = await copyWindow(newFrom, runStartIso);
-    if (newCopied !== null) {
-      stats.newSalesLines = newCopied;
-      await supabase.from("square_sales_sync").update({ synced_through: runStartIso }).eq("id", true);
+    // A long gap (the schedule was off, or a run failed for days) is caught up
+    // in two-week steps, saving progress after each. Copying the whole gap in
+    // one go would never finish inside the time budget, so synced_through would
+    // never move and every run would start over from the same old date.
+    let newFromMs = new Date(state.synced_through).getTime() - NEW_SALES_OVERLAP_MS;
+    const runStartMs = new Date(runStartIso).getTime();
+    while (newFromMs < runStartMs && !outOfTime()) {
+      const stepEndMs = Math.min(runStartMs, newFromMs + HISTORY_WINDOW_DAYS * 86_400_000);
+      const copied = await copyWindow(new Date(newFromMs).toISOString(), new Date(stepEndMs).toISOString());
+      if (copied === null) break; // out of time mid-step; redo it next run
+      stats.newSalesLines += copied;
+      newFromMs = stepEndMs;
+      await supabase.from("square_sales_sync")
+        .update({ synced_through: new Date(stepEndMs).toISOString() })
+        .eq("id", true);
     }
 
     // ── 2. History ────────────────────────────────────────────────────────
