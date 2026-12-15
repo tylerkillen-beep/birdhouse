@@ -108,11 +108,20 @@
     .addon-price { font-size: 1.15rem; font-weight: 600; color: var(--red-bright); min-width: 2.6rem; white-space: nowrap; }
     .addon-names { font-size: 1.05rem; font-weight: 500; color: var(--white); }
 
+    /* Staff-set notice (admin > Board Message). Sits above everything and is
+       inside .board, so fitBoard() counts its height when scaling to the TV. */
+    .board-message {
+      display: none; margin: 0 0 0.75rem; padding: 0.5rem 1rem; text-align: center;
+      font-family: 'Bebas Neue', sans-serif; font-size: 2rem; letter-spacing: 0.08em; line-height: 1.1;
+      color: var(--white); background: var(--red-bright); border-radius: 8px;
+    }
+
     .board-footer { margin-top: 1rem; text-align: center; font-size: 0.68rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--gray); }
   </style>
 </head>
 <body>
   <main class="board" id="main-content">
+    <div class="board-message" id="board-message" role="status"></div>
     <div class="board-grid">
       <!-- The title sits above Specials rather than across the top, so the two
            list columns can start at the very top and use that full height. -->
@@ -384,8 +393,24 @@
         return { lists: await listsRes.json(), options: await optionsRes.json() };
       }
 
+      // Optional notice from store_config 'board_message' (text, set in admin).
+      // Extra like the add-ons: if it fails to load, the board still shows.
+      async function loadBoardMessage() {
+        const el = document.getElementById('board-message');
+        try {
+          const res = await rest('store_config?select=value&key=eq.board_message');
+          const rows = res.ok ? await res.json() : [];
+          const text = typeof rows[0]?.value === 'string' ? rows[0].value.trim() : '';
+          el.textContent = text;
+          el.style.display = text ? 'block' : 'none';
+        } catch {
+          /* leave whatever is showing */
+        }
+      }
+
       async function loadBoard() {
         const status = document.getElementById('board-status');
+        await loadBoardMessage();
         try {
           const [res, addOnData, squareCategories] = await Promise.all([
             rest('menu_items?select=name,description,category,base_price_cents,base_price,sort_order,image_url,square_modifier_list_ids,square_category_ids&available=eq.true&order=category.asc,sort_order.asc'),

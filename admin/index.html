@@ -578,6 +578,9 @@
       <a class="nav-item" href="../board.html" target="_blank" rel="noopener">
         <span class="nav-icon" aria-hidden="true">🖥️</span><span class="nav-label"> Menu Board</span>
       </a>
+      <button type="button" class="nav-item" onclick="showSection('board-message')" id="nav-board-message">
+        <span class="nav-icon" aria-hidden="true">📣</span><span class="nav-label"> Board Message</span>
+      </button>
       <button type="button" class="nav-item" onclick="showSection('closed-days')" id="nav-closed-days">
         <span class="nav-icon" aria-hidden="true">🚫</span><span class="nav-label"> Closed Days</span>
       </button>
@@ -1067,6 +1070,24 @@
         </thead>
         <tbody id="reviews-tbody"><tr class="loading-row"><td colspan="7">Loading reviews…</td></tr></tbody>
       </table>
+    </div>
+  </div>
+
+  <!-- ── BOARD MESSAGE ── -->
+  <div class="section-panel" id="section-board-message">
+    <div class="page-header">
+      <h1>Board Message</h1>
+      <p>A banner across the top of the Menu Board (the TV). It only appears on the board, not the website.</p>
+    </div>
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.5rem;margin-bottom:2rem;max-width:480px">
+      <div class="form-group" style="margin-bottom:1rem">
+        <label class="form-label" for="board-message-input">Message <span style="color:var(--gray);font-weight:300;text-transform:none;letter-spacing:0">(leave blank for no banner)</span></label>
+        <input type="text" id="board-message-input" class="form-input" maxlength="120" placeholder="e.g. Raspberry boba only available at this time" />
+      </div>
+      <button class="btn btn-primary" onclick="saveBoardMessage()">Save Message</button>
+      <button class="btn btn-ghost" style="margin-left:0.5rem" onclick="clearBoardMessage()">Clear</button>
+      <div id="board-message-msg" style="margin-top:0.75rem;font-size:0.82rem;display:none"></div>
+      <p style="margin-top:1rem;font-size:0.78rem;color:var(--gray-mid);line-height:1.5">The board checks for changes every 5 minutes, so allow a few minutes, or refresh the TV.</p>
     </div>
   </div>
 
@@ -2292,6 +2313,7 @@ function showSection(id) {
     'sales-growth': initSalesGrowth,
     'profit-loss': initProfitLoss,
     'closed-days': loadClosedDays,
+    'board-message': loadBoardMessage,
     reviews: loadReviews,
     'peer-evals': () => loadAdminPeerEvals(0),
     canvas: loadCanvasSettings,
@@ -5744,6 +5766,32 @@ async function removeClosedDay(id, displayDate) {
 
 function showClosedDayMsg(text, type) {
   const el = document.getElementById('closed-day-msg');
+  el.textContent = text;
+  el.style.display = 'block';
+  el.style.color = type === 'error' ? 'var(--danger)' : 'var(--success)';
+  setTimeout(() => { el.style.display = 'none'; }, 4000);
+}
+
+// ── Board Message: store_config 'board_message' (plain text; blank = hidden) ──
+async function loadBoardMessage() {
+  const { data } = await sb.from('store_config').select('value').eq('key', 'board_message').maybeSingle();
+  document.getElementById('board-message-input').value = typeof data?.value === 'string' ? data.value : '';
+}
+
+async function saveBoardMessage() {
+  const text = document.getElementById('board-message-input').value.trim();
+  const { error } = await sb.from('store_config').upsert({ key: 'board_message', value: text || null }, { onConflict: 'key' });
+  if (error) { showBoardMessageMsg(error.message, 'error'); return; }
+  showBoardMessageMsg(text ? 'Saved. The board will show this message.' : 'Saved. The board has no message.', 'success');
+}
+
+async function clearBoardMessage() {
+  document.getElementById('board-message-input').value = '';
+  await saveBoardMessage();
+}
+
+function showBoardMessageMsg(text, type) {
+  const el = document.getElementById('board-message-msg');
   el.textContent = text;
   el.style.display = 'block';
   el.style.color = type === 'error' ? 'var(--danger)' : 'var(--success)';
