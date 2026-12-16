@@ -61,6 +61,20 @@
       width: 5.5rem; height: 5.5rem; border-radius: 10px; flex-shrink: 0; background: rgba(204,0,0,0.1);
       display: flex; align-items: center; justify-content: center; font-size: 1.8rem;
     }
+    /* Drink of the day: pinned first in Specials with a pulsing gold glow. */
+    .special-card.featured {
+      border-color: #ffd36b; background: linear-gradient(135deg, rgba(255,211,107,0.16), var(--card) 70%);
+      box-shadow: 0 0 0.9rem rgba(255,211,107,0.55), 0 0 2.2rem rgba(255,211,107,0.3), inset 0 0 0.8rem rgba(255,211,107,0.12);
+      animation: dotd-glow 2.8s ease-in-out infinite;
+    }
+    .special-badge {
+      font-family: 'Bebas Neue', sans-serif; font-size: 1.1rem; letter-spacing: 0.14em; text-transform: uppercase;
+      color: #ffd36b; margin-bottom: 0.15rem;
+    }
+    @keyframes dotd-glow {
+      0%, 100% { box-shadow: 0 0 0.7rem rgba(255,211,107,0.45), 0 0 1.6rem rgba(255,211,107,0.2), inset 0 0 0.6rem rgba(255,211,107,0.08); }
+      50% { box-shadow: 0 0 1.2rem rgba(255,211,107,0.85), 0 0 3rem rgba(255,211,107,0.45), inset 0 0 1rem rgba(255,211,107,0.18); }
+    }
     .special-name-row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
     .special-name { font-size: 2rem; font-weight: 600; color: var(--white); }
     .special-price { font-size: 2rem; color: var(--red-bright); font-weight: 600; white-space: nowrap; }
@@ -202,15 +216,30 @@
         return pa - pb;
       };
 
+      // Drink of the day. Pins the named drink to the top of Specials with a
+      // glow, only on the given local date, so it clears itself afterwards.
+      // To run another one, change name and date (YYYY-MM-DD).
+      const DRINK_OF_THE_DAY = { name: 'Reindeer Games', date: '2026-12-16' };
+      function isDrinkOfTheDay(item) {
+        const t = new Date();
+        const today = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+        return today === DRINK_OF_THE_DAY.date
+          && String(item.name || '').trim().toLowerCase() === DRINK_OF_THE_DAY.name.toLowerCase();
+      }
+
       function renderSpecials(items) {
         if (!items.length) return '';
-        const sorted = items.slice().sort(byPriceAsc);
+        const sorted = items.slice().sort((a, b) => {
+          const fa = isDrinkOfTheDay(a), fb = isDrinkOfTheDay(b);
+          return fa !== fb ? (fa ? -1 : 1) : byPriceAsc(a, b);
+        });
         const cards = sorted.map(item => `
-          <div class="special-card">
+          <div class="special-card${isDrinkOfTheDay(item) ? ' featured' : ''}">
             ${item.image_url
               ? `<img class="special-photo" src="${escHtml(item.image_url)}" alt="" onerror="this.outerHTML='<div class=&quot;special-photo-placeholder&quot; aria-hidden=&quot;true&quot;>✨</div>'" />`
               : `<div class="special-photo-placeholder" aria-hidden="true">✨</div>`}
             <div style="flex:1;min-width:0">
+              ${isDrinkOfTheDay(item) ? '<div class="special-badge">✨ Drink of the Day ✨</div>' : ''}
               <div class="special-name-row">
                 <span class="special-name">${escHtml(item.name)}</span>
                 ${formatPrice(item) ? `<span class="special-price">${formatPrice(item)}</span>` : ''}
@@ -428,7 +457,7 @@
           CATEGORIES.forEach(c => { groups[c.key] = []; });
           items.forEach(item => {
             const key = getCategory(item);
-            if (key === 'specials') specials.push(item);
+            if (key === 'specials' || isDrinkOfTheDay(item)) specials.push(item);
             else if (key && groups[key]) groups[key].push(item);
           });
 
